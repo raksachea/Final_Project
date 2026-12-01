@@ -1,10 +1,11 @@
 import express from "express";
 import pool from "../config/database.js";
 const router = express.Router();
+import authenticate from "../middleware/auth.middleware.js";
 
 router.get("/products", async (req, res) => {
     try {
-        const [rows] = await pool.query("SELECT * FROM product");
+        const [rows] = await pool.query("SELECT * FROM products");
         res.status(200).json(rows);
     } catch (error) {
         console.error(error);
@@ -16,7 +17,7 @@ router.get("/product", async (req, res) => {
     const { id, name } = req.query;
 
     try {
-        let sql = "SELECT * FROM product WHERE 1=1";
+        let sql = "SELECT * FROM products WHERE 1=1";
         const params = [];
 
         if (id) {
@@ -37,62 +38,83 @@ router.get("/product", async (req, res) => {
     }
 });
 
-router.post("/create-product", async (req, res) => {
-    const { name, cost, price } = req.body ?? {};
-    if (name == null || cost == null || price == null) {
-        return res.status(400).json({ message: "name, cost, and price are required" });
+router.post("/create-product", authenticate, async (req, res) => {
+    const { name, description, price, stock, image, category_id } = req.body ?? {};
+    if (name == null || description == null || price == null || stock == null || image == null || category_id == null) {
+        return res.status(400).json({ message: "name, description, and price are required" });
     }
 
     try {
         const [result] = await pool.query(
-            "INSERT INTO product (name, cost, price) VALUES (?, ?, ?)",
-            [name, cost, price]
+            "INSERT INTO products (name, description, price, stock, image, category_id) VALUES (?, ?, ?, ?, ?, ?)",
+            [name, description, price, stock, image, category_id]
         );
-        res.status(201).json({ id: result.insertId, name, cost, price });
+        res.status(201).json({ id: result.insertId, name, description, price, stock, image, category_id });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: "Database error" });
     }
 });
 
-router.put("/update-product", async (req, res) => {
-    const { id, name, cost, price } = req.body ?? {};
-    if (id == null || name == null || cost == null || price == null) {
-        return res.status(400).json({ message: "id, name, cost, and price are required" });
-    }
-
+router.put("/update-product/:id", authenticate, async (req, res) => {
     try {
+        const id = Number(req.params.id);
+        const { name, description, price, stock, image, category_id } = req.body;
+
         const [result] = await pool.query(
-            "UPDATE product SET name = ?, cost = ?, price = ? WHERE id = ?",
-            [name, cost, price, id]
+            `UPDATE products SET name = ?, description = ?, price = ?, stock = ?, image = ?, category_id = ? WHERE id = ?`,
+            [name, description, price, stock, image, category_id, id]
         );
-        res.status(200).json({
-            status: result.affectedRows > 0
-                ? `product has been updated (${result.affectedRows} row)`
-                : "product not found!"
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                message: "Product not found"
+            });
+        }
+
+        res.json({
+            message: "Product updated",
+            id: id,
+            name: name,
+            description: description,
+            price: price,
+            stock: stock,
+            image: image,
+            category_id: category_id
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: "Database error" });
+
+        res.status(500).json({
+            message: "Database error"
+        });
     }
 });
 
-router.delete("/delete-product", async (req, res) => {
-    const { id } = req.body ?? {};
-    if (id == null) {
-        return res.status(400).json({ message: "id is required" });
-    }
+router.delete("/delete-product/:id", authenticate, async (req, res) => {
+     try {
+        const id = Number(req.params.id);
 
-    try {
-        const [result] = await pool.query("DELETE FROM product WHERE id = ?", [id]);
-        res.status(200).json({
-            status: result.affectedRows > 0
-                ? `product has been deleted (${result.affectedRows} row)`
-                : "product not found!"
+        const [result] = await pool.query(
+            "DELETE FROM products WHERE id = ?",
+            [id]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                message: "Product not found"
+            });
+        }
+
+        res.json({
+            message: "Product deleted"
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: "Database error" });
+
+        res.status(500).json({
+            message: "Database error"
+        });
     }
 });
 

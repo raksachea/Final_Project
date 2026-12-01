@@ -1,9 +1,21 @@
+import "dotenv/config";
+
 import express from "express";
+import mysql from "mysql2/promise";
+import path from "path";
+
 import productRoutes from "./routes/productroutes.routes.js";
+import userRoutes from "./routes/user.routes.js";
+import authRoutes from "./routes/authroutes.routes.js";
+import categoryRoutes from "./routes/category.routes.js";
 
 const app = express();
 app.use(express.json());
-app.use("/api", productRoutes);
+
+app.use("/api/v1", productRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/user", userRoutes);
+app.use("/api/cat", categoryRoutes)
 
 // 404 - Not Found
 app.use((req, res) => {
